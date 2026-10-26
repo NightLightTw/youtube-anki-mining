@@ -1,9 +1,13 @@
 """AnkiConnect 共用小工具：invoke() 呼叫 + 常數定義。"""
 import json
+import shutil
+import sqlite3
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 ANKI_URL = "http://127.0.0.1:8765"
 DECK_NAME = "YouTube Mining"
@@ -84,6 +88,41 @@ _BUSY_MESSAGE = "Collection lifecycle operation is active"
 NOTICE_AFTER = 30
 
 
+MAX_COPY_BYTES = 300 * 1024 * 1024       # 超過就不讀：只為了兩個數字，不值得複製一個巨大的檔案
+
+
+def sync_times_ms():
+    """(最後修改時間, 上次同步時間)，毫秒；任何原因讀不到都回傳 None。
+
+    AnkiConnect 不會告訴我們背景同步成不成功，所以改看 Anki 自己記的兩個時間。
+    Anki 開著時資料庫被鎖住，所以複製一份來讀，不動原檔；資料庫在媒體資料夾的上一層，
+    用 AnkiConnect 問出來，不寫死 profile 名稱與路徑。
+
+    注意：資料庫與 WAL 是先後兩次複製，不保證是同一個瞬間的快照，讀到的可能是舊的值。
+    所以呼叫端只能拿它當作「上次同步時間似乎往前走了」的證據（舊的值不太可能讓時間變新），
+    不能拿它斷定「沒有待同步的變更」。"""
+    try:
+        col = Path(invoke("getMediaDirPath")).parent / "collection.anki2"
+        wal = col.with_name(col.name + "-wal")
+        # 這只是複製前的預估：讀取當下 WAL 還可能繼續長大，所以不是嚴格的上限
+        size = col.stat().st_size + (wal.stat().st_size if wal.exists() else 0)
+        if size > MAX_COPY_BYTES:
+            return None
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / col.name
+            shutil.copy2(col, copy)
+            if wal.exists():
+                shutil.copy2(wal, copy.with_name(copy.name + "-wal"))
+            db = sqlite3.connect(copy.as_uri() + "?mode=ro", uri=True)       # as_uri 會處理特殊字元
+            try:
+                mod, ls = db.execute("select mod, ls from col").fetchone()
+                return int(mod), int(ls)
+            finally:
+                db.close()
+    except Exception:                                  # noqa: BLE001
+        return None
+
+
 def sync(timeout=SYNC_TIMEOUT, poll=0.5, notice_after=NOTICE_AFTER, on_notice=None):
     """觸發 AnkiWeb 同步，等它結束才回傳。
 
@@ -113,11 +152,27 @@ def sync(timeout=SYNC_TIMEOUT, poll=0.5, notice_after=NOTICE_AFTER, on_notice=No
         time.sleep(poll)
 
 
-def sync_message(timeout=SYNC_TIMEOUT, on_notice=None):
-    """給 run.sh 用：回傳 (結束碼, 訊息)。沒登入 AnkiWeb 的人（只用桌面版）不是出錯，
-    不該被叫去「按同步」——他們根本沒有帳號。
+SYNCED_MESSAGE = "✓ 卡片應該已同步到 AnkiWeb（Anki 記錄的上次同步時間已更新；音檔結果無法確認）"
+NOTHING_TO_SYNC_MESSAGE = "（Anki 記錄顯示沒有新的變更需要同步；無法確認這次同步的結果）"
+UNVERIFIED_MESSAGE = "✓ 已送出 AnkiWeb 同步（無法確認結果；若手機沒看到新卡，請在 Anki 按一次同步）"
+NOT_SYNCED_MESSAGE = ("⚠️ 同步可能沒有成功：讀到的記錄顯示本機有變更，但沒有看到上次同步時間更新（卡片已做完不受影響）。\n"
+                      "   請看 Anki 視窗有沒有錯誤訊息（例如要求確認信箱），處理後再按一次「同步」")
 
-    成功訊息刻意不說「已同步」：外掛只告訴我們背景同步已經結束，不會告訴我們成功與否。"""
+
+def sync_message(timeout=SYNC_TIMEOUT, on_notice=None, checks=5, wait=1.0):
+    """給 run.sh 用：回傳 (結束碼, 訊息)。
+
+    - 沒登入 AnkiWeb（只用桌面版）不是出錯，也不該被叫去「按同步」——他們根本沒有帳號。
+    - 外掛不會告訴我們背景同步成不成功，所以同步前後各看一次 Anki 記的時間（sync_times_ms）：
+        同步前有待同步的變更（最後修改時間 > 上次同步時間），同步後看到「上次同步時間」往前走了，
+        才說「應該已同步」。同步前本來就沒有變更時，兩個時間不管成功失敗都不會變，所以只說「不需要同步」，
+        不說成功。讀不到時退回「已送出」，不亂說成功或失敗。
+    - 音檔是同步的另一個階段，從這兩個時間看不出來，訊息裡明說。
+
+    已知的限制（做法本身的，不是漏洞）：兩次讀取都是複製出來的資料庫，不保證是同一瞬間的快照，
+    也分不出「這次的同步」和「使用者／Anki 自己剛好在同一段時間觸發的同步」。所以所有訊息都只
+    陳述我們看到的證據（「應該」「記錄顯示」），不宣稱確認；要百分之百確定，看 Anki 視窗或手機。"""
+    before = sync_times_ms()
     try:
         sync(timeout=timeout, on_notice=on_notice)
     except RuntimeError as ex:
@@ -125,7 +180,20 @@ def sync_message(timeout=SYNC_TIMEOUT, on_notice=None):
         if "sync: auth not configured" in str(ex):
             return 0, "（未登入 AnkiWeb，略過同步；卡片已保存在本機）"
         return 1, f"⚠️ AnkiWeb 同步沒有確認完成（卡片已做完不受影響）：{ex}\n   請在 Anki 按右上角「同步」確認"
-    return 0, "✓ 已送出 AnkiWeb 同步（若手機沒看到新卡，請在 Anki 按一次同步）"
+    if before is None:
+        return 0, UNVERIFIED_MESSAGE
+    modified, synced = before
+    if modified <= synced:
+        return 0, NOTHING_TO_SYNC_MESSAGE
+    for i in range(checks):                            # 資料庫的更新可能晚一點點，多看幾次
+        after = sync_times_ms()
+        if after is None:
+            return 0, UNVERIFIED_MESSAGE
+        if after[1] > synced:
+            return 0, SYNCED_MESSAGE
+        if i < checks - 1:
+            time.sleep(wait)
+    return 1, NOT_SYNCED_MESSAGE
 
 
 def _notice():
