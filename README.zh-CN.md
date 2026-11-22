@@ -298,14 +298,15 @@ cd /path/to/youtube-anki-mining
 
 实务缓解：建卡后在 Anki 扫一遍，删掉或修正不对的卡；上面那两个 tag 可以当作优先检查的名单。
 
-也可以交给 AI agent（如 Claude Code、Codex）通过 AnkiConnect 逐卡修正：请它对照字典里的**全部**义项，重新判断例句用的是哪个意思，而不是只看卡上那一条。作者实际这样做时，最常抓到的是这几类：
+### 交给 AI agent 代跑
 
-- 定义对了，同义词却来自另一个义项（例如 `racket` 的定义是球拍，同义词却是噪音）。管线不会为这种情况打 tag
-- 定义以 `: such as` 结尾，那只是字典的分节标题，不是定义
-- 中文是字面直翻，不合语境（例如 `retrieval` 译成「检索」，句子讲的其实是记忆「提取」）
-- 例句里的 `um`、`uh` 与重复字
+作者自己就是这样用的：在这个文件夹开 [Claude Code](https://claude.com/claude-code) 或 [Codex](https://github.com/openai/codex) 这类能运行指令的 agent，贴一支 YouTube 网址，它会跑管线、逐张卡对照字典全部义项检查、用 whisper 验证音档、同步 AnkiWeb，最后回报改了什么。流程写在 [`AGENTS.md`](AGENTS.md) 与 [`.claude/skills/youtube-anki-audit/SKILL.md`](.claude/skills/youtube-anki-audit/SKILL.md)，检查清单见[逐卡审核](docs/card-audit.md)。
 
-字典查不到、由 agent 自己写的定义，请它明确标注，日后才分得出来。完整的检查清单与重切音档的方法见[逐卡审核](docs/card-audit.md)。系统性解法见下方 Roadmap 的 LLM 辅助方向。
+- 一般的 ChatGPT 或 Claude 网页聊天**做不到**：它们不能运行 `run.sh`、连 AnkiConnect 或听音档。
+- 音档验证要自备 whisper 环境，没有的话 agent 会跳过那一步并说明。
+- 每支视频要逐张比对、转写音档，花的时间与 token 不少。
+- agent 删卡前会先问你，字典查不到而自己写的定义会明确标注。
+- 不同模型的抓错能力不同，不能当成一定正确，仍建议自己在 Anki 扫一遍。
 
 ### 音档可能漏掉句首的几个字
 
