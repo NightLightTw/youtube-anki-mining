@@ -300,7 +300,7 @@ cd /path/to/youtube-anki-mining
 
 作者自己就是這樣用的：在這個資料夾開 [Claude Code](https://claude.com/claude-code) 或 [Codex](https://github.com/openai/codex) 這類能執行指令的 agent，貼一支 YouTube 網址，它會跑管線、逐張卡對照字典全部義項檢查、用 whisper 驗證音檔、同步 AnkiWeb，最後回報改了什麼。流程寫在 [`AGENTS.md`](AGENTS.md) 與 [`.claude/skills/youtube-anki-audit/SKILL.md`](.claude/skills/youtube-anki-audit/SKILL.md)，檢查清單見[逐卡稽核](docs/card-audit.md)。
 
-- 一般的 ChatGPT 或 Claude 網頁聊天**做不到**：它們不能執行 `run.sh`、連 AnkiConnect 或聽音檔。
+- 一般的 ChatGPT 或 Claude 網頁聊天**不適合**：它們碰不到你電腦上的檔案，也不能執行 `run.sh` 或連線本機的 AnkiConnect。
 - 音檔驗證要自備 whisper 環境，沒有的話 agent 會跳過那一步並說明。
 - 每支影片要逐張比對、轉寫音檔，花的時間與 token 不少。
 - agent 刪卡前會先問你，字典查不到而自己寫的定義會明確標註。
