@@ -10,7 +10,7 @@ YouTube 字幕轉 Anki 句子卡的命令列工具。給 AI agent（Claude Code�
 .venv/bin/python anki.py sync             # 同步 AnkiWeb，會等背景同步結束
 ```
 
-- Python 一律用 `.venv/bin/python`。需要 Merriam-Webster 金鑰時，先 `set -a; . ./.env; set +a`。
+- Python 一律用 `.venv/bin/python`，在專案根目錄執行（`mine.py` 會自動讀 `.env` 裡的金鑰）。
 - 執行期間 Anki 要開著，且裝了 AnkiConnect（`localhost:8765`）。
 
 ## 使用者貼來 YouTube 網址時

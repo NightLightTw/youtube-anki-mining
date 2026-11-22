@@ -1,7 +1,7 @@
 ---
 name: youtube-anki-audit
 description: Runs the youtube-anki-mining pipeline on a YouTube URL, then audits every generated Anki card (definition sense, Chinese gloss, synonyms, example sentence, audio clip) and syncs. Use when the user pastes a YouTube link, or asks to mine, audit, check or fix cards. 使用者貼 YouTube 網址、或要求製卡、稽核、修卡時使用。
-compatibility: Requires Anki desktop with AnkiConnect, Python 3.10+, ffmpeg, a Merriam-Webster key in .env. A whisper environment is optional but needed to verify audio.
+compatibility: Requires Anki desktop with AnkiConnect, Python 3.10+, ffmpeg, a Merriam-Webster key in .env (optional but recommended). A whisper environment is optional but needed to verify audio.
 ---
 
 # 貼網址 → 製卡 → 逐卡稽核
