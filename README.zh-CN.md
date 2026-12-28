@@ -264,7 +264,7 @@ cd /path/to/youtube-anki-mining
 |---|---|
 | `curl localhost:8765` 无回应 | Anki 没开，或 AnkiConnect 没装。运行期间 Anki 必须开着。 |
 | `yt-dlp` 出现 `Sign in to confirm you're not a bot` 或 `Requested format is not available` | YouTube 反爬虫收紧。装 [PO Token Server](#po-token-server)。 |
-| 视频下载 `HTTP Error 403` | YouTube 暂时挡特定 player client。`run.sh` 会自动改用 android client 重试；重跑同一指令通常即可。 |
+| 视频下载 `HTTP Error 403` | YouTube 暂时挡特定 player client。`run.sh` 会自动改用 android client，整组最多试 3 轮（每轮隔 30 秒）。仍失败就过几分钟再重跑同一指令（最后一行常是 `Requested format is not available`，只要前面有 403 就属于这一类）。 |
 | 找不到英文字幕档 | 该视频没有英文字幕（人工或自动皆无），无法制卡。脚本已能处理 `en-GB` 等地区变体标签。 |
 | 定义/同义字留空 | `.env` 没设 Merriam-Webster 密钥，或当日超过 1000 次额度。 |
 | **繁中释义整批留空**，画面出现 `中文翻译失败：HTTP Error 429` | 中文靠的是 Google 翻译网页版的内部端点（非官方、没有保证），Google 随时可能收紧某个访问管道。**这通常与你的网络或 IP 无关**——换 VPN 多半没用。管线内置了备援管道会自动轮替；若全部失效，可先照常建卡再手动补中文栏。 |

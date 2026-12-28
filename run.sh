@@ -25,7 +25,7 @@ pot_hint() {
 }
 on_error() {
   echo "" >&2
-  echo "✗ 執行失敗：在「$LAST_STEP」這一步中斷（run.sh 第 $1 行）" >&2
+  echo "✗ 執行失敗：在「${LAST_STEP}」這一步中斷（run.sh 第 $1 行）" >&2
   echo "  已完成的下載/卡片不會遺失；修正問題後可直接重新執行同一個指令。" >&2
   pot_hint
 }
@@ -84,7 +84,7 @@ elif [ -d "$POT_DIR/build" ]; then
   if [ "$READY" -eq 1 ]; then
     echo "✓ PO Token server 已就緒"
   else
-    echo "⚠️ PO Token server 啟動逾時，YouTube 下載可能會被擋（log: $POT_LOG）" >&2
+    echo "⚠️ PO Token server 啟動逾時，YouTube 下載可能會被擋（log: ${POT_LOG}）" >&2
   fi
 else
   # 沒裝是常態（多數影片沒有它也能下載），不用警告嚇人；下載真的失敗時，on_error 才提示去安裝
@@ -178,7 +178,7 @@ if [ ! -s "$SRT" ]; then
   done
 fi
 if [ ! -s "$SRT" ]; then
-  echo "✗ 沒有取得可用的英文字幕（$SRT）" >&2
+  echo "✗ 沒有取得可用的英文字幕（${SRT}）" >&2
   # 限流與轉檔失敗可能同時發生（例如 en 被 429、en-orig 下載到了卻轉檔失敗），
   # 各自獨立判斷、兩個都印，不讓其中一個蓋掉另一個。
   DIAGNOSED=0
@@ -237,17 +237,21 @@ fi
 
 # 5) 下載 360p 影片（做音檔/截圖用；若已存在會被覆蓋，可重跑）
 # yt-dlp 預設會挑一個 player client（常自動選到 android_vr），近期實測這個 client
-# 常被 YouTube 回 403 擋下，但同一支影片換成明確指定 android client 立刻就能下載成功
-# （已連續在多支影片上驗證），所以先跑預設，失敗了就自動retry一次、明確指定 android
-# client，省去每次都要手動介入重試。
+# 常被 YouTube 回 403 擋下，換成明確指定 android client 常能下載成功。兩個都失敗也多半是
+# 暫時的（實測隔半分鐘重試就過），所以整組最多試 3 輪。
 step "下載影片 (360p)"
-if ! "$YTDLP" --no-warnings --no-playlist -f "best[height<=360]/bestvideo[height<=360]+bestaudio/best" \
-  --merge-output-format mp4 -o "media/%(id)s.%(ext)s" "$URL"; then
-  echo "  預設 client 下載失敗（常見原因：YouTube 暫時擋下 android_vr client），改用 android client 重試..." >&2
-  "$YTDLP" --no-warnings --no-playlist --extractor-args "youtube:player_client=android" \
-    -f "best[height<=360]/bestvideo[height<=360]+bestaudio/best" \
+download_video() {
+  "$YTDLP" --no-warnings --no-playlist "$@" -f "best[height<=360]/bestvideo[height<=360]+bestaudio/best" \
     --merge-output-format mp4 -o "media/%(id)s.%(ext)s" "$URL"
-fi
+}
+for attempt in 1 2 3; do
+  if download_video; then break; fi
+  echo "  預設 client 下載失敗（常見原因：YouTube 暫時擋下 android_vr client），改用 android client 重試..." >&2
+  if download_video --extractor-args "youtube:player_client=android"; then break; fi
+  if [ "$attempt" = 3 ]; then false; fi   # 觸發 ERR trap，印出中斷在哪一步
+  echo "  第 $attempt/3 輪失敗，30 秒後再試..." >&2
+  sleep 30
+done
 
 # 6) 全自動挑字製卡（已挖過的字會被去重跳過，可重跑不會重複灌卡）
 # 注意：macOS 內建 /bin/bash 是 3.2，`set -u` 下展開空陣列會噴 unbound variable，

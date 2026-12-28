@@ -565,6 +565,44 @@ def test_error_handler_survives_set_u_before_the_pot_check_has_run():
     assert "unbound variable" not in err and "執行失敗：在「檢查環境」這一步中斷" in err
 
 
+def _run_download(tmp_path, failures):
+    """YTDLP 換成前 failures 次都失敗的假指令，前面接 run.sh 真正的錯誤處理器。
+    回傳 (結束碼, 依序做了什麼, stdout, stderr)。"""
+    stub = tmp_path / "ytdlp.sh"
+    stub.write_text('#!/bin/bash\ncase "$*" in *player_client=android*) echo android;; *) echo default;; esac >> calls.log\n'
+                    f'[ "$(grep -c -v sleep calls.log)" -gt {failures} ]\n')
+    stub.chmod(0o755)
+    head = RUN_SH[RUN_SH.index("set -euo pipefail"):RUN_SH.index('step "切換到專案目錄"')]
+    block = RUN_SH[RUN_SH.index('step "下載影片 (360p)"'):RUN_SH.index("# 6) 全自動挑字製卡")]
+    script = (head + f'sleep() {{ echo "sleep $1" >> calls.log; }}\nURL=u\nYTDLP="{stub}"\n'
+              + block + 'echo NEXT\n')
+    code, out, err = _bash(script, tmp_path, env={"LC_ALL": "en_US.UTF-8"})
+    return code, (tmp_path / "calls.log").read_text().splitlines(), out, err
+
+
+@pytest.mark.parametrize("failures, calls", [
+    (0, ["default"]),
+    (1, ["default", "android"]),
+    (3, ["default", "android", "sleep 30", "default", "android"]),
+])
+def test_video_download_retries_until_it_succeeds(tmp_path, failures, calls):
+    code, done, out, _ = _run_download(tmp_path, failures)
+    assert (code, done) == (0, calls) and "NEXT" in out
+
+
+def test_video_download_gives_up_after_three_rounds_and_says_where(tmp_path):
+    code, done, out, err = _run_download(tmp_path, 99)
+    assert code != 0 and "NEXT" not in out
+    assert done == ["default", "android", "sleep 30"] * 2 + ["default", "android"]
+    assert "執行失敗：在「下載影片 (360p)」這一步中斷" in err   # bash 3.2 + UTF-8 也要印得出來
+
+
+def test_run_sh_braces_variables_that_touch_non_ascii_text():
+    """macOS 的 bash 3.2 會把緊接著的全形字第一個 byte 當成變數名的一部分，set -u 下直接崩潰。"""
+    import re
+    assert not re.findall(r"\$[A-Za-z_]\w*(?=[^\x00-\x7f])", RUN_SH)
+
+
 def test_run_sh_waits_for_sync_before_monkeytype():
     code = "\n".join(l for l in RUN_SH.splitlines() if not l.lstrip().startswith("#"))
     assert '"$PY" anki.py sync || true' in code               # 沒確認完成只警告，不能中斷後面的步驟
