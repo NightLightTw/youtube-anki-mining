@@ -1326,3 +1326,22 @@ def test_other_errors_do_not_trigger_the_fallback(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="capacity exceeded"):
         mine.add_card("vid", "v.mp4", _SENT, "alpha", "t")
     assert calls == ["canAddNotesWithErrorDetail"]
+
+
+def test_normalize_audio_tells_ffmpeg_the_input_is_mp3(monkeypatch):
+    """有正常的 mp3 會被 ffmpeg 自動辨識成 vvc，兩個讀檔指令都要指定格式。"""
+    cmds = []
+
+    def fake_run(cmd, **kwargs):
+        cmds.append(cmd)
+        return type("R", (), {"returncode": 0,
+                              "stderr": "mean_volume: -30.0 dB\nmax_volume: -15.0 dB"})
+
+    monkeypatch.setattr(mine.subprocess, "run", fake_run)
+    monkeypatch.setattr(mine, "run", cmds.append)
+    monkeypatch.setattr(mine.os, "replace", lambda a, b: None)
+    mine.normalize_audio("a.mp3")
+    assert len(cmds) == 2
+    for cmd in cmds:
+        i = cmd.index("-i")
+        assert cmd[i - 2:i] == ["-f", "mp3"]

@@ -144,6 +144,9 @@ LEMMA_OVERRIDES = {
     # 低到可以接受這個取捨（經 codex review 提醒這個理論邊界，權衡後維持此寫法）。
     # 單s拼法 bused/buses/busing 已能正確還原，不受影響，不需額外覆寫。
     "bussed": "bus",
+    # weed（除草、weed out 淘汰）被當成 wee 的過去式，實測建出 Word=wee「很小」的卡。
+    # 取捨同 crew：口語 "the dog weed"（wee 的過去式）會留成 weed，極少見。
+    "weed": "weed",
 }
 
 

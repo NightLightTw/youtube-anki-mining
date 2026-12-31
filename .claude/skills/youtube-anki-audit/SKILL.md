@@ -36,7 +36,7 @@ AnkiConnect 用音檔檔名找：`findNotes` 查 `SentenceAudio:*ytm_<小寫影�
 ## 4. 驗證音檔
 
 1. 用 whisper（small，有疑問再用 medium 複查）逐段轉寫，與例句比對。whisper 自己也會錯，專有名詞以字幕為準。
-2. 音量：`ffmpeg -nostats -i <檔> -af ebur128 -f null -`，看 `I:`。作者經驗值是多數片段落在 −17 LUFS 上下，−14 到 −21 視為可接受。太大聲用 `loudnorm=I=-17:TP=-1.5:LRA=11` 重新正規化。
+2. 音量：`ffmpeg -nostats -f mp3 -i <檔> -af ebur128 -f null -`，看 `I:`。作者經驗值是多數片段落在 −17 LUFS 上下，−14 到 −21 視為可接受。太大聲用 `loudnorm=I=-17:TP=-1.5:LRA=11` 重新正規化。
 3. 結尾多字或少字時裁短或重切，方法見 `docs/card-audit.md` 的「重切音檔」。換音檔要先備份舊檔到不會被清掉的地方。
 
 沒有 whisper 環境就跳過第 1 點，回報時明說音檔只量了音量、沒聽內容。

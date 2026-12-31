@@ -112,6 +112,10 @@ def test_plural_override():
     assert lemma("taxes") == "tax"
 
 
+def test_weed_is_not_collapsed_to_wee():
+    assert lemma("weed") == "weed"
+
+
 def test_bussed_lemma_override():
     # simplemma 誤還原成罕見古字 "buss"（親吻），跟公車完全無關
     assert lemma("bussed") == "bus"

@@ -395,7 +395,8 @@ CLIP_HEADROOM_DB = -1.0  # 削波保護：套用增益後峰值留一點餘裕�
 def _measure_volume(path):
     """用 ffmpeg volumedetect 量測平均/峰值音量(dB)；分析不出來則回傳 (None, None)。"""
     result = subprocess.run(
-        ["ffmpeg", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
+        # -f mp3：實測有正常的 mp3 被 ffmpeg 自動辨識成 vvc 影片，整段跳過正規化
+        ["ffmpeg", "-f", "mp3", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
         capture_output=True, text=True,
     )
     mean = re.search(r"mean_volume:\s*([\-\d.]+) dB", result.stderr)
@@ -424,7 +425,7 @@ def normalize_audio(path, target_db=TARGET_VOLUME_DB):
     if abs(gain) < 0.5:
         return  # 差異太小，不值得重新編碼一次
     tmp = f"{path}.norm.mp3"
-    run(["ffmpeg", "-y", "-i", path, "-af", f"volume={gain:.2f}dB",
+    run(["ffmpeg", "-y", "-f", "mp3", "-i", path, "-af", f"volume={gain:.2f}dB",
          "-acodec", "libmp3lame", "-q:a", "4", tmp])
     os.replace(tmp, path)
 
